@@ -1,0 +1,9 @@
+# Example config for upload_firmware_server.py
+## Ejemplo de `scripts/config/server.txt` (NO subir este fichero al repositorio)
+## Rellenar con los datos de conexión del servidor remoto.
+## Formato: KEY=VALUE
+
+UPLOAD_REMOTE_HOST=XX.XXX.XXX.XXX
+UPLOAD_REMOTE_USER=XXXXXXXXXX
+UPLOAD_REMOTE_PORT=XX
+UPLOAD_REMOTE_OTA_PATH=..........

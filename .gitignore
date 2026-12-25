@@ -1,0 +1,9 @@
+# Ficheros de configuración locales con datos reales (NO versionar)
+config/esp32path.txt
+config/ota_server.txt
+config/esp32port.txt
+config/firmware_name.txt
+
+# Python
+__pycache__/
+*.pyc

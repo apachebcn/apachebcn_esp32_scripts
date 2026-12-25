@@ -1,0 +1,2 @@
+# Nombre del firmware: debe coincidir con project(<nombre>) en CMakeLists.txt.
+my_firmware
