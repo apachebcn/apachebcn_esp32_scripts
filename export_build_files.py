@@ -72,58 +72,23 @@ cp "$BUILD_DIR/ota_data_initial.bin"                "$EXPORT_DIR/ota_data_initia
 # ── Generar Firmware.version.txt ─────────────────────────────────────────
 # NO se copia del build: build/Firmware.version.txt solo se regenera al subir
 # al VPS y puede estar desactualizado. Se genera desde VERSION.h y
-# CONFIG.h con la MISMA lógica que upload_firmware_visor.py.
+# CONFIG.h con la MISMA lógica que build_upload_to_ota_server.py.
 python3 - "$VERSION_FILE" "$CONFIG_FILE" "$INFO_DIR/Firmware.version.txt" <<'PY'
-import re
+import os
 import sys
 
 version_file, config_file, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
 
-def extract_define_value(file_path, define_name):
-    """Extrae el valor de un #define simple (ignora indentación)."""
-    with open(file_path, 'r') as f:
-        for line in f:
-            match = re.match(rf'^\s*#define\s+{define_name}\s+(.*)', line)
-            if match:
-                value = match.group(1).strip()
-                if value.startswith('"') and value.endswith('"'):
-                    value = value[1:-1]
-                return value
-    return None
+scripts_dir = os.path.join(os.path.dirname(os.path.abspath(version_file)), 'scripts')
+sys.path.insert(0, scripts_dir)
 
+from _common import resolve_firmware_version
 
-def extract_unconditional_define(file_path, define_name):
-    """Extrae el valor de un #define fuera de bloques condicionales."""
-    with open(file_path, 'r') as f:
-        for line in f:
-            stripped = line.strip()
-            if stripped.startswith(f'#define {define_name}'):
-                value = stripped.split(maxsplit=2)[2].strip()
-                if value.startswith('"') and value.endswith('"'):
-                    value = value[1:-1]
-                return value
-    return None
+version = resolve_firmware_version(version_file, config_file)
 
-def resolve_string_value(raw_value, macros=None):
-    """Resuelve un #define tipo string: sustituye macros y concatena literales."""
-    value = raw_value or ""
-    if macros:
-        for name, resolved in macros.items():
-            value = re.sub(rf'\b{re.escape(name)}\b', resolved, value)
-    literals = re.findall(r'"([^"]*)"', value)
-    return ''.join(literals) if literals else value
-
-
-# ── Lógica de versión (misma que upload_firmware_server.py) ──
-version_basename = extract_unconditional_define(version_file, 'VERSION_BASENAME')
-
-version_raw = extract_define_value(version_file, 'VERSION')
-
-version_macros = {
-    'VERSION_BASENAME': f'"{version_basename}"',
-}
-
-version = resolve_string_value(version_raw, macros=version_macros)
+if not version:
+    print(f"❌ ERROR: No se pudo resolver VERSION desde {version_file}.", file=sys.stderr)
+    sys.exit(1)
 
 with open(out_path, 'w') as f:
     f.write(version + '\n\r')

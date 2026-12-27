@@ -20,7 +20,9 @@ from _common import (
     SERVER_TXT_FILE,
     build_firmware,
     check_required_config_files,
+    load_header_defines,
     load_key_value_config,
+    resolve_firmware_version,
 )
 from _esp_idf_env import (
     ESP32PATH_FILE,
@@ -109,43 +111,6 @@ ota_file = os.path.join(PROJECT_ROOT, 'main', 'ota_update', 'custom', 'config.h'
 local_pathfile_bin = os.path.join(PROJECT_ROOT, 'build', target_server_desired_file_bin)
 local_pathfile_version_txt = os.path.join(PROJECT_ROOT, 'build', target_server_desired_file_version_txt)
 
-def extract_define_value(file_path, define_name):
-    """Extrae el valor de un #define simple (ignora indentación, ej. dentro de #if/#endif)."""
-    with open(file_path, 'r') as f:
-        for line in f:
-            match = re.match(rf'^\s*#define\s+{define_name}\s+(.*)', line)
-            if match:
-                value = match.group(1).strip()
-                if value.startswith('"') and value.endswith('"'):
-                    value = value[1:-1]
-                return value
-    return None
-
-
-def extract_unconditional_define(file_path, define_name):
-    """Extrae el valor de un #define fuera de bloques condicionales"""
-    with open(file_path, 'r') as f:
-        for line in f:
-            stripped = line.strip()
-            if stripped.startswith(f'#define {define_name}'):
-                value = stripped.split(maxsplit=2)[2].strip()
-                if value.startswith('"') and value.endswith('"'):
-                    value = value[1:-1]
-                return value
-    return None
-
-def resolve_string_value(raw_value, macros=None):
-    """Resuelve un valor de #define tipo string: sustituye macros referenciadas
-    (ej. VERSION_BASENAME) y concatena literales adyacentes, como el
-    preprocesador C."""
-    value = raw_value or ""
-    if macros:
-        for name, resolved in macros.items():
-            value = re.sub(rf'\b{re.escape(name)}\b', resolved, value)
-    literals = re.findall(r'"([^"]*)"', value)
-    return ''.join(literals) if literals else value
-
-
 def join_path_parts(*parts):
     """Une partes de ruta con '/' colapsando barras duplicadas (evita '//').
 
@@ -153,6 +118,8 @@ def join_path_parts(*parts):
     """
     cleaned = []
     for p in parts:
+        if p is None:
+            continue
         s = str(p).strip()
         if s:
             cleaned.append(s)
@@ -270,22 +237,25 @@ setup_esp_idf_environment()
 # 📤 EXTRACCIÓN DE VARIABLES DEL PROYECTO
 # ─────────────────────────────────────────────────────────────
 
-# VERSION_BASENAME (base de la versión)
-version_basename = extract_define_value(version_file, 'VERSION_BASENAME')
+# Preprocesar CONFIG.h (si existe) + VERSION.h para resolver VERSION tal como
+# se compila, evaluando los #if/#ifdef de VERSION.h según CONFIG.h.
+version = resolve_firmware_version(version_file, config_file)
 
-# VERSION efectiva (VERSION.h la compone a partir de VERSION_BASENAME).
-version_raw = extract_define_value(version_file, 'VERSION')
-version_macros = {
-    'VERSION_BASENAME': f'"{version_basename}"',
-}
-version = resolve_string_value(version_raw, macros=version_macros)
+if not version:
+    print(f"\n❌ ERROR: No se pudo resolver VERSION desde {version_file}.\n")
+    sys.exit(1)
 
 # La versión ya está compuesta en precompilación: el binario contiene el string
-# final ("30.08.2026 PRO") igual que version. No hay reemplazo en runtime.
+# final (el valor de VERSION) igual que version. No hay reemplazo en runtime.
 version_compiled = version
-ota_url = extract_unconditional_define(ota_file, 'OTA_SERVER_URL')
-ota_filename = extract_unconditional_define(ota_file, 'OTA_FILENAME')
-ota_path = extract_unconditional_define(ota_file, 'OTA_SERVER_PATH')
+
+# OTA: custom/config.h puede depender de defines de CONFIG.h (si existe).
+ota_headers = [path for path in (config_file, ota_file) if os.path.isfile(path)]
+ota_defines = load_header_defines(*ota_headers)
+ota_url = (ota_defines.get_string('OTA_SERVER_URL_DEFAULT')
+           or ota_defines.get_string('OTA_SERVER_URL') or '')
+ota_filename = ota_defines.get_string('OTA_FILENAME') or 'Firmware.bin'
+ota_path = ota_defines.get_string('OTA_SERVER_PATH') or ''
 
 
 # ─────────────────────────────────────────────────────────────

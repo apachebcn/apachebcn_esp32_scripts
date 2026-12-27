@@ -175,6 +175,16 @@ Módulo compartido por `build_flash_monitor.py`, `monitor.py` y
 - `check_required_config_files(paths)`: comprueba que existan los ficheros de
   configuración indicados.
 - `load_key_value_config(path)`: carga ficheros `KEY=VALUE` (comentarios `#`).
+- `load_header_defines(*paths)`: preprocesa headers C del proyecto (`#define`,
+  `#if`/`#ifdef`/`#elif`/`#else`, `#include "..."`, `#pragma once`, `defined()`,
+  expansión de macros objeto y concatenación de literales) y devuelve un
+  `HeaderDefines` para resolver valores condicionales como `VERSION` u
+  `OTA_SERVER_PATH` igual que los compila el firmware. No asume macros
+  específicas de un proyecto (p. ej. PRO o PROFILE): soporta cualquier
+  `#define` condicional.
+- `resolve_firmware_version(version_file, config_file=None)`: devuelve la
+  versión compilada desde `VERSION.h` (preprocesando `CONFIG.h` si existe) y
+  usa `VERSION_BASENAME` como fallback si no hay `VERSION`.
 - `resolve_serial_port(argv=None)`: obtiene el puerto serie desde la línea de
   comandos, variables de entorno o `config/esp32port.txt`.
 - `get_serial_port_args()`: resuelve el puerto, lo muestra y devuelve los
