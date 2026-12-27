@@ -255,7 +255,14 @@ ota_defines = load_header_defines(*ota_headers)
 ota_url = (ota_defines.get_string('OTA_SERVER_URL_DEFAULT')
            or ota_defines.get_string('OTA_SERVER_URL') or '')
 ota_filename = ota_defines.get_string('OTA_FILENAME') or 'Firmware.bin'
-ota_path = ota_defines.get_string('OTA_SERVER_PATH') or ''
+
+# Carpeta remota OTA: sale de ota_server.txt (UPLOAD_REMOTE_OTA_PATH). Si el
+# proyecto define CONFIG_FIRMWARE_VERSION_PRO=1 se sube a ServerPro
+# (se reemplaza 'Server' por 'ServerPro' en la ruta).
+is_firmware_pro = (ota_defines.get_raw('CONFIG_FIRMWARE_VERSION_PRO') or '').strip() == '1'
+remote_ota_dir = remote_path
+if is_firmware_pro:
+    remote_ota_dir = re.sub(r'Server(?!Pro)', 'ServerPro', remote_ota_dir)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -270,9 +277,9 @@ print("\n\r🔍 Variables capturadas del proyecto:")
 print(f"{GREEN}FIRMWARE_NAME:{RESET} {firmware_name}")
 print(f"{GREEN}VERSION:{RESET} {version}")
 print(f"{GREEN}OTA_SERVER_URL:{RESET} {ota_url}")
-print(f"{GREEN}OTA_SERVER_PATH:{RESET} {ota_path}")
+print(f"{GREEN}OTA_FIRMWARE_PRO:{RESET} {is_firmware_pro}")
 print(f"{GREEN}OTA_FILENAME:{RESET} {ota_filename}")
-print(f"{GREEN}REMOTE_PATH:{RESET} {join_path_parts(remote_path, ota_path)}")
+print(f"{GREEN}REMOTE_PATH:{RESET} {remote_ota_dir}")
 if (only_print_variables):
     print(f"{RED}END WITH ONLY PRINT VARIABLES{RESET}")
     sys.exit(0)
@@ -312,7 +319,7 @@ print(f"✅ Generado: {local_pathfile_version_txt} con versión {version}")
 print("\n\r📤 Subiendo firmware:")
 print(f"{GREEN}  Versión:{RESET} {version}")
 
-remote_upload_dir = join_path_parts(remote_path, ota_path)
+remote_upload_dir = remote_ota_dir
 print("\n\r📤 Subiendo archivos con rsync (sobrescribiendo en servidor, sin borrar previamente):")
 run_rsync(local_pathfile_bin, "Firmware.bin", remote_upload_dir, remote_host, remote_user, remote_port)
 run_rsync(local_pathfile_version_txt, "Firmware.version.txt", remote_upload_dir, remote_host, remote_user, remote_port)
@@ -323,4 +330,4 @@ run_rsync(local_pathfile_version_txt, "Firmware.version.txt", remote_upload_dir,
 # ─────────────────────────────────────────────────────────────
 
 print("\n\r🌐 URL pública del firmware:")
-print(join_path_parts(ota_url, ota_path, ota_filename))
+print(join_path_parts(ota_url, ota_filename))

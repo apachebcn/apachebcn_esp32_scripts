@@ -104,7 +104,9 @@ Qué hace el script (no necesitas ejecutar `idf.py` a mano):
 4. Copia `build/<firmware_name>.bin` a `build/Firmware.bin`, comprueba que contiene
    la versión de `VERSION.h` y genera `build/Firmware.version.txt`.
 5. Sube `Firmware.bin` y `Firmware.version.txt` por `rsync` (SSH) a
-   `<UPLOAD_REMOTE_OTA_PATH>/<OTA_SERVER_PATH>`.
+   `UPLOAD_REMOTE_OTA_PATH` (la ruta OTA sale de `ota_server.txt`). Si el
+   proyecto define `CONFIG_FIRMWARE_VERSION_PRO` a 1, se sustituye `Server`
+   por `ServerPro` en esa ruta.
 6. Muestra la URL pública del firmware.
 
 Variables ajustables al inicio del script:
@@ -179,7 +181,7 @@ Módulo compartido por `build_flash_monitor.py`, `monitor.py` y
   `#if`/`#ifdef`/`#elif`/`#else`, `#include "..."`, `#pragma once`, `defined()`,
   expansión de macros objeto y concatenación de literales) y devuelve un
   `HeaderDefines` para resolver valores condicionales como `VERSION` u
-  `OTA_SERVER_PATH` igual que los compila el firmware. No asume macros
+  `OTA_SERVER_URL_DEFAULT` igual que los compila el firmware. No asume macros
   específicas de un proyecto (p. ej. PRO o PROFILE): soporta cualquier
   `#define` condicional.
 - `resolve_firmware_version(version_file, config_file=None)`: devuelve la
